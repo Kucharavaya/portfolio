@@ -14,8 +14,8 @@
 | **Шаги воспроизведения** | 1. Отправить `POST` запрос на http://localhost:8080/bear с заголовком `Content-Type: application/json` и телом в формате `JSON`: `{"bear_type":"GUMMY", "bear_name":"MIKHAIL", "bear_age":17.5}`.<br>2. Получить ответ сервера (статус 200 ОК, тело: 1).<br>3. Отправить `GET` запрос на http://localhost:8080/bear <br>4. Ставанить тело ответа с отправленным. |
 | **Фактический результат** |1. `POST/bear`: **HTTP-статус** `200 ОК` **Тело ответа** `1`. <br>2. `GET/bear`: **HTTP-статус** `200 ОК` **Тело ответа** `[{"bear_id":1,"bear_type":"UNKNOWN","bear_name":"EMPTY_NAME","bear_age":0.0}]`. |
 | **Ожидаемый результат** |1. `POST/bear`: **HTTP-статус** `200 ОК` **Тело ответа** `1`. <br>2. `GET/bear`: **HTTP-статус** `200 ОК` **Тело ответа** `[{"bear_id":1,"bear_type":"GUMMY","bear_name":"MIKHAIL","bear_age":17.5}]`. |
-| **Доп.информация** |  Связанный дефект: **BUG-04** [(см. ниже)]((#title1)).|
-| **Приложения** | Скриншот лога из Docker: <img width="995" height="146" alt="image" src="https://github.com/user-attachments/assets/5ce10340-b361-4a93-8008-d16cead3c742" /><br>Лог Postman:<br>`POST http://localhost:8080/bear`<br>`HTTP/1.1 200 OK`<br>`Content-Type: text/html;charset=utf-8`<br>`Transfer-Encoding: chunked`<br>`Server: Jetty(9.4.z-SNAPSHOT)`<br><br>`1`<br><br>`GET http://localhost:8080/bear`<br>`HTTP/1.1 200 OK`<br>`Content-Type: text/html;charset=utf-8`<br>`Transfer-Encoding: chunked`<br>`Server: Jetty(9.4.z-SNAPSHOT)`<br><br>`[{"bear_id":1,"bear_type":"UNKNOWN","bear_name":"EMPTY_NAME","bear_age":0.0}]`<br> |
+| **Доп.информация** | Дефект воспроизводится только при `[bear_type:GUMMY]`. При других допустимых значениях `bear_type` поля сохраняются и возвращаются корректно. Вероятно, `GUMMY` отсутствует в enum/валидаторе либо некорректно обрабатывается в бизнес-логике. Дополнительно `GET /bear/{id}` возвращает `null` при существующем `id`. Связанный дефект: **BUG-04** [(см. ниже)]((#title1)).|
+| **Приложения** |  1. Отправить `POST` с  телом: `{"bear_type":"GUMMY", "bear_name":"MIKHAIL", "bear_age":17.5}`:<br>***Скриншот лога из Docker***: <img width="913" height="56" alt="image" src="https://github.com/user-attachments/assets/0598a075-9f98-444e-b1d5-626b253cd114" /><br>***Лог Postman***:<br>Request Headers<br>`POST /bear HTTP/1.1`<br>`Cache-Control: no-cache`<br>`Content-Type: application/json`<br>`Content-Length: 70`<br>`Host: localhost:8080`<br>`User-Agent: PostmanRuntime/2.17.1`<br>`Accept: */*`<br>`Accept-Encoding: gzip, deflate, br`<br>`Connection: keep-alive`<br>`{"bear_type": "GUMMY","bear_name": "MIKHAIL","bear_age": 17.5}`<br><br>Response Headers<br>`HTTP/1.1 200 OK`<br>`Content-Type: text/html;charset=utf-8`<br>`Transfer-Encoding: chunked`<br>`Server: Jetty(9.4.z-SNAPSHOT)`<br><br>`1`<br><br>2. Отправить `GET` запрос на http://localhost:8080/bear:<br>***Скриншот лога из Docker***: <img width="627" height="75" alt="image" src="https://github.com/user-attachments/assets/7e48dd19-a0ce-493e-8fc8-ff74f6104a73" /><br>***Лог Postman***:<br>Request Headers<br>`GET /bear HTTP/1.1`<br>`Cache-Control: no-cache`<br>`Host: localhost:8080`<br>`User-Agent: PostmanRuntime/2.17.1`<br>`Accept: */*`<br>`Accept-Encoding: gzip, deflate, br`<br>`Connection: keep-alive`<br><br>Response Headers<br>`HTTP/1.1 200 OK`<br>`Content-Type: text/html;charset=utf-8`<br>`Transfer-Encoding: chunked`<br>`Server: Jetty(9.4.z-SNAPSHOT)`<br><br>`[{"bear_id":1,"bear_type":"UNKNOWN","bear_name":"EMPTY_NAME","bear_age":0.0}]`<br> |
 
 > **_BUG-01 (в JIRA)_**
 > <img width="1186" height="813" alt="gummy" src="https://github.com/user-attachments/assets/58150393-4ee1-476e-846b-6aa1fdbd807e" />
@@ -26,7 +26,7 @@
 | Параметр | Описание |
 | :--- | :--- |
 | **ID** | BUG-02 |
-| **Заголовок** | Необработанное исключение при передаче пустого значения в поле `bear_type`, в логах Docker ошибка <Error…> |
+| **Заголовок** | Сервер возвращает `500 Internal Server Error` вместо ошибки валидации при пустом `bear_type`, в логах Docker ошибка <Error…> |
 | **Severity** | Major |
 | **Priority** | High |
 | **Воспроизводимость** | Всегда |
@@ -64,16 +64,16 @@
 | :--- | :--- |
 | **ID** | BUG-04 |
 | **Заголовок** | `GET /bear/{id}` возвращает `null (200 OK)` для существующего медведя с [bear_type:GUMMY] |
-| **Severity** | Critical |
+| **Severity** | Major |
 | **Priority** | High |
 | **Воспроизводимость** | Всегда |
 | **Окружение** | • Развертывание: Docker<br>• Инструмент: Postman (v.12.19.4) |
 | **Предусловия** | Контейнер запущен и доступен. В хранилище присутствует объект с `bear_id=1` (создан через `POST /bear` с телом `{"bear_type":"GUMMY", "bear_name":"MIKHAIL", "bear_age":17.5}`). |
 | **Шаги воспроизведения** | 1. Отправить `GET` запрос на http://localhost:8080/bear и убедиться, что в ответе есть объект с `bear_id=1`.<br>2. Отправить `GET` запрос на http://localhost:8080/bear/1.<br>3.Проверить код ответа и тело. |
 | **Фактический результат** |1. `GET/bear`: **HTTP-статус:** `200 OK` **Тело ответа:** `[{"bear_id":1,"bear_type":"UNKNOWN","bear_name":"EMPTY_NAME","bear_age":0.0}]`.<br>2. `GET/bear/1`: **HTTP-статус:** `200 OK` **Тело ответа:** `null`. |
-| **Ожидаемый результат** | `GET/bear/1`: **HTTP-статус:** `200 OK` **Тело ответа:** `{"bear_type":"GUMMY", "bear_name":"MIKHAIL", "bear_age":17.5}`. |
-| **Доп.информация** | Связанный дефект: **BUG-01** [(см. выше)](#title2). |
-| **Приложения** |  Скриншот лога из Docker: <img width="932" height="252" alt="image" src="https://github.com/user-attachments/assets/dab4b15e-caf5-4612-a479-b30d0231d68e" /><br>Лог Postman:<br>`GET http://localhost:8080/bear`<br>`HTTP/1.1 200 OK`<br>`Content-Type: text/html;charset=utf-8`<br>`Transfer-Encoding: chunked`<br>`Server: Jetty(9.4.z-SNAPSHOT)`<br><br>`[{"bear_id":1,"bear_type":"UNKNOWN","bear_name":"EMPTY_NAME","bear_age":0.0}]`<br><br>`GET http://localhost:8080/bear/1`<br>`HTTP/1.1 200 OK`<br>`Content-Type: text/html;charset=utf-8`<br>`Transfer-Encoding: chunked`<br>`Server: Jetty(9.4.z-SNAPSHOT)`<br><br>`null`<br> |
+| **Ожидаемый результат** | 1. `GET/bear`: **HTTP-статус:** `200 OK` **Тело ответа:** `[{"bear_type":"GUMMY", "bear_name":"MIKHAIL", "bear_age":17.5}]`<br> 2. `GET/bear/1`: **HTTP-статус:** `200 OK` **Тело ответа:** `{"bear_type":"GUMMY", "bear_name":"MIKHAIL", "bear_age":17.5}`. |
+| **Доп.информация** |  При других допустимых значениях `bear_type` поля корректно возвращается через `GET /bear/{id}`, поэтому дефект воспроизводится только для записей, созданных с `[bear_type:GUMMY]`. Связанный дефект: **BUG-01** [(см. выше)](#title2). |
+| **Приложения** |  ***Скриншот лога из Docker***: <img width="942" height="231" alt="image" src="https://github.com/user-attachments/assets/cb5c0db6-39e2-409b-8861-beecc0b581e2" /><br>***Лог Postman***:<br>1. Отправить `GET` запрос на ручку `/bear`<br>Request Headers<br>`GET /bear HTTP/1.1`<br>`Cache-Control: no-cache`<br>`Host: localhost:8080`<br>`User-Agent: PostmanRuntime/2.17.1`<br>`Accept: */*`<br>`Accept-Encoding: gzip, deflate, br`<br>`Connection: keep-alive`<br><br>Response Headers<br>`HTTP/1.1 200 OK`<br>`Content-Type: text/html;charset=utf-8`<br>`Transfer-Encoding: chunked`<br>`Server: Jetty(9.4.z-SNAPSHOT)`<br><br>`[{"bear_id":1,"bear_type":"UNKNOWN","bear_name":"EMPTY_NAME","bear_age":0.0}]`<br><br>2. Отправить `GET` запрос на ручку `/bear/1`.<br>Request Headers<br>`GET /bear/1 HTTP/1.1`<br>`Cache-Control: no-cache`<br>`Host: localhost:8080`<br>`User-Agent: PostmanRuntime/2.17.1`<br>`Accept: */*`<br>`Accept-Encoding: gzip, deflate, br`<br>`Connection: keep-alive`<br><br>Response Headers<br>`HTTP/1.1 200 OK`<br>`Content-Type: text/html;charset=utf-8`<br>`Transfer-Encoding: chunked`<br>`Server: Jetty(9.4.z-SNAPSHOT)`<br><br><br>`null`<br> |
 
 ---
 
